@@ -33,36 +33,10 @@ def set_active(conn, media_id: int) -> dict:
 
 
 def retire_media(conn, media_id: int) -> dict:
-    row = conn.execute("SELECT * FROM media WHERE id=?", (media_id,)).fetchone()
-    if row is None:
-        raise HTTPException(404, "介质不在")
-    inflight = conn.execute(
-        "SELECT COUNT(*) AS n FROM map_rows WHERE media_id=? AND align='错位'",
-        (media_id,),
-    ).fetchone()["n"]
-    residual = conn.execute(
-        "SELECT COUNT(*) AS n FROM blocks WHERE media_id=? AND kind='残留'",
-        (media_id,),
-    ).fetchone()["n"]
-    if inflight or residual:
-        raise HTTPException(409, "还有错位或残留，不能撤卡")
-    if row["active"] == "是":
-        other = conn.execute(
-            "SELECT id FROM media WHERE id<>? ORDER BY id LIMIT 1",
-            (media_id,),
-        ).fetchone()
-        if other is None:
-            raise HTTPException(409, "最后一张卡不能撤")
-        conn.execute("UPDATE media SET active='否' WHERE id=?", (media_id,))
-        conn.execute("UPDATE media SET active='是' WHERE id=?", (other["id"],))
-    conn.execute("DELETE FROM verify_proj WHERE media_id=?", (media_id,))
-    conn.execute("DELETE FROM erase_jobs WHERE media_id=?", (media_id,))
-    conn.execute("DELETE FROM trail_events WHERE media_id=?", (media_id,))
-    conn.execute("DELETE FROM io_log WHERE media_id=?", (media_id,))
-    conn.execute("DELETE FROM map_rows WHERE media_id=?", (media_id,))
-    conn.execute("DELETE FROM blocks WHERE media_id=?", (media_id,))
-    conn.execute("DELETE FROM media WHERE id=?", (media_id,))
-    return {"id": media_id, "result": "已撤"}
+    """兼容旧调用点: 实际收口在 services.retire.retire_media."""
+    from app.services.retire import retire_media as _retire
+
+    return _retire(media_id)
 
 
 def map_of(conn, media_id: int, lba: int):
@@ -219,6 +193,11 @@ def write_lba(conn, lba: int, payload: str, cut: bool) -> dict:
             _log(conn, media["id"], "写", lba, spare["phys_no"], payload, "半截")
             _trail(conn, media["id"], "半截", lba, old_phys, spare["phys_no"], "映射指空")
             _proj(conn, media["id"], "半截", lba, f"物{old_phys}有字节·物{spare['phys_no']}空")
+            # 旁证抄本: 错位一出现就留底，撤别的卡时这张卡的在途不被误伤。
+            from app.services.evidence import insert_side_copy
+
+            insert_side_copy(conn, media["id"], media["name"], lba,
+                             spare["phys_no"], "错位", payload)
             if block["kind"] in ("在用", "残留", "已坏"):
                 _queue_erase(conn, media["id"], old_phys)
         else:

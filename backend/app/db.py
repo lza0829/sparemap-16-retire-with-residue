@@ -99,5 +99,47 @@ def init_schema(conn: sqlite3.Connection) -> None:
           scrub TEXT NOT NULL,
           wear_limit INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS app_state (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS retire_ledger16 (
+          id INTEGER PRIMARY KEY,
+          media_id INTEGER NOT NULL,
+          media_name TEXT NOT NULL,
+          names_before TEXT NOT NULL,
+          dirty_kinds TEXT NOT NULL,
+          presence_after TEXT NOT NULL,
+          listen TEXT NOT NULL,
+          fate TEXT NOT NULL,
+          ghost_hits TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS retire_half16 (
+          id INTEGER PRIMARY KEY,
+          media_id INTEGER NOT NULL,
+          media_name TEXT NOT NULL,
+          listen TEXT NOT NULL,
+          stage TEXT NOT NULL,
+          same_return TEXT NOT NULL,
+          detail TEXT NOT NULL DEFAULT '',
+          at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS side_inflight_copy (
+          id INTEGER PRIMARY KEY,
+          media_id INTEGER NOT NULL,
+          media_name TEXT NOT NULL,
+          lba INTEGER NOT NULL,
+          phys_no INTEGER NOT NULL,
+          align TEXT NOT NULL,
+          payload TEXT NOT NULL DEFAULT '',
+          at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS retired_tombstone (
+          id INTEGER PRIMARY KEY,
+          media_id INTEGER NOT NULL,
+          media_name TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
         """
     )
